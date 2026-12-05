@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Radin City — 3D Open World</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif}
+#game{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 5px #000}
+#brand{position:absolute;top:14px;left:15px;font-weight:900;font-size:18px;letter-spacing:1px}
+#help{position:absolute;top:43px;left:15px;font-size:12px;opacity:.9}
+#status{position:absolute;right:15px;top:15px;background:#07131dcc;padding:9px 12px;border:1px solid #ffffff44;border-radius:10px;font-size:12px}
+#message{position:absolute;left:50%;top:18%;transform:translateX(-50%);background:#07131ddd;padding:10px 15px;border-radius:10px;font-size:13px;white-space:nowrap}
+#mobile{position:fixed;inset:auto 0 16px 0;display:none;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:5px;pointer-events:auto}
+.ctrl{border:1px solid #ffffff77;background:#101820aa;color:white;border-radius:14px;font-size:20px;touch-action:none}
+.ctrl:active{background:#4b9bdbcc}
+#actions{display:flex;gap:8px;pointer-events:auto}
+#actions .ctrl{width:62px;height:58px;font-size:12px;font-weight:bold}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#07131cbb,#07131cdd);color:white;text-align:center;padding:24px}
+.panel{max-width:390px;background:#132432ee;border:1px solid #ffffff33;border-radius:18px;padding:24px;box-shadow:0 15px 50px #0008}
+.panel h1{margin:0 0 8px;font-size:27px}.panel p{line-height:1.5;color:#d4e0e8;font-size:14px}
+#play{border:0;border-radius:12px;padding:14px 28px;background:#28a36a;color:white;font-size:17px;font-weight:bold}
+@media (pointer:coarse){#mobile{display:flex}#help{max-width:220px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="brand">RADIN CITY</div>
+ <div id="help">WASD / arrows: move · E: enter/exit car · Shift: run</div>
+ <div id="status">ON FOOT · FREE ROAM</div>
+ <div id="message">Explore the city and countryside</div>
+</div>
+<div id="mobile">
+ <div class="pad">
+  <button class="ctrl" data-key="w" style="grid-column:2">▲</button>
+  <button class="ctrl" data-key="a" style="grid-column:1;grid-row:2">◀</button>
+  <button class="ctrl" data-key="s" style="grid-column:2;grid-row:2">▼</button>
+  <button class="ctrl" data-key="d" style="grid-column:3;grid-row:2">▶</button>
+ </div>
+ <div id="actions">
+  <button class="ctrl" id="run">RUN</button>
+  <button class="ctrl" id="enter">CAR<br>E</button>
+ </div>
+</div>
+<div id="start"><div class="panel">
+ <h1>RADIN CITY</h1>
+ <p>A small 3D open world: explore the town, drive a car, and head out into the green countryside.</p>
+ <p><b>Computer:</b> WASD or arrows to move, E to use the car, Shift to run.<br><b>Phone:</b> use the on-screen controls.</p>
+ <button id="play">START GAME</button>
+</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc9e6);scene.fog=new THREE.Fog(0x9bc9e6,65,190);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,350);
+scene.add(new THREE.HemisphereLight(0xdff1ff,0x59634a,2.0));
+const sun=new THREE.DirectionalLight(0xfff0d2,2.1);sun.position.set(-35,60,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
+const mat=(color,rough=.9)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+const grass=mat(0x6e9b55),road=mat(0x343b42),line=mat(0xe5dfb9),sidewalk=mat(0xb9b9a8),trunk=mat(0x68452d),leaf=mat(0x397b45),leaf2=mat(0x548e4a);
+function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(320,320),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+// Main roads and simple road markings
+box(320,.08,13,road,0,0,-8);box(13,.08,320,road,8,.01,0);
+for(let x=-145;x<150;x+=12)box(4,.025,.18,line,x,.055,-8);
+for(let z=-145;z<150;z+=12)box(.18,.025,4,line,8,.06,z);
+// city blocks, with a greener open area to the east
+const buildingM=[0xc9b9a0,0xb7c6ce,0xd4d0c4,0xb7aa9c,0x9faeb0].map(c=>mat(c));
+for(let x=-58;x<=48;x+=19)for(let z=-58;z<=45;z+=20){
+ if(Math.abs(x)<13||Math.abs(z+8)<10)continue;
+ const w=9+Math.random()*4,d=9+Math.random()*4,h=7+Math.random()*17;
+ const b=box(w,h,d,buildingM[Math.floor(Math.random()*buildingM.length)],x,h/2,z);
+ // simple dark windows on street-facing wall
+ const win=mat(0x496b7c,.5);
+ for(let yy=2.2;yy<h-1;yy+=3)for(let xx=-w/2+1.4;xx<w/2-1;xx+=2.5)box(.9,1.25,.07,win,x+xx,yy,z-d/2-.05);
+}
+// countryside trees and hills
+for(let i=0;i<100;i++){
+ const x=65+Math.random()*100-5,z=-145+Math.random()*290;
+ const s=.7+Math.random()*1.1;
+ const t=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.3*s,7),trunk);t.position.set(x,1.1*s,z);t.castShadow=true;scene.add(t);
+ const crown=new THREE.Mesh(new THREE.SphereGeometry(1.45*s,8,7),Math.random()>.5?leaf:leaf2);crown.position.set(x,3*s,z);crown.castShadow=true;scene.add(crown);
+}
+for(let i=0;i<14;i++){const x=75+Math.random()*110,z=-140+Math.random()*280;const hill=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),grass);hill.scale.set(12+Math.random()*14,3+Math.random()*5,15+Math.random()*15);hill.position.set(x,-2,z);scene.add(hill)}
+// player
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,4,8),mat(0x2878c7));body.position.y=1.05;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0xe0b58d));head.position.y=1.82;head.castShadow=true;player.add(head);
+player.position.set(0,0,3);
+// car
+const car=new THREE.Group();scene.add(car);car.position.set(3,0,-1);
+const carBody= new THREE.Mesh(new THREE.BoxGeometry(2.2,.7,4),mat(0xc73535,.45));carBody.position.y=.75;carBody.castShadow=true;car.add(carBody);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.8,1.9),mat(0x9fc8d5,.35));cabin.position.set(0,1.45,-.15);cabin.castShadow=true;car.add(cabin);
+const wheelMat=mat(0x17191b);
+for(const x of [-1.12,1.12])for(const z of [-1.25,1.25]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.25,12),wheelMat);wh.rotation.z=Math.PI/2;wh.position.set(x,.43,z);wh.castShadow=true;car.add(wh)}
+let inCar=false;const keys={};let msgTimer=0;
+function message(t){const el=document.querySelector('#message');el.textContent=t;el.style.display='block';msgTimer=3}
+function toggleCar(){if(!inCar&&player.position.distanceTo(car.position)<5){inCar=true;message('You are driving! Use WASD to steer.')}else if(inCar){inCar=false;player.position.copy(car.position).add(new THREE.Vector3(2,0,0));message('Back on foot. Explore!')}else message('Walk closer to the red car to use it.')}
+document.querySelector('#enter').addEventListener('click',toggleCar);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e'&&!e.repeat)toggleCar()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+let running=false;const runBtn=document.querySelector('#run');runBtn.addEventListener('pointerdown',()=>running=true);['pointerup','pointerleave','pointercancel'].forEach(e=>runBtn.addEventListener(e,()=>running=false));
+const clock=new THREE.Clock();let started=false;
+function loop(){
+ requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.04);
+ if(started){
+  let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
+  let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+  if(inCar){
+   car.rotation.y-=r*dt*1.6;
+   const dir=new THREE.Vector3(Math.sin(car.rotation.y),0,Math.cos(car.rotation.y));
+   car.position.addScaledVector(dir,f*dt*15);
+   car.position.x=THREE.MathUtils.clamp(car.position.x,-145,145);car.position.z=THREE.MathUtils.clamp(car.position.z,-145,145);
+   player.position.copy(car.position);
+  }else{
+   const speed=(running||keys.shift?9:5)*dt;
+   const dir=new THREE.Vector3(r,0,-f);if(dir.length()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camera.rotation.y);player.position.addScaledVector(dir,speed);player.rotation.y=Math.atan2(dir.x,dir.z)}
+   player.position.x=THREE.MathUtils.clamp(player.position.x,-150,150);player.position.z=THREE.MathUtils.clamp(player.position.z,-150,150);
+  }
+  const target=inCar?car.position:player.position;
+  const back=new THREE.Vector3(0,5.2,10).applyAxisAngle(new THREE.Vector3(0,1,0),inCar?car.rotation.y:player.rotation.y);
+  camera.position.lerp(target.clone().add(back),1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+1.1,target.z);
+  document.querySelector('#status').textContent=inCar?'DRIVING · RED CAR':'ON FOOT · FREE ROAM';
+  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)document.querySelector('#message').style.display='none'}
+ }
+ renderer.render(scene,camera);
+}
+loop();
+document.querySelector('#play').addEventListener('click',()=>{document.querySelector('#start').style.display='none';started=true;message('Welcome to Radin City! Find the red car.');});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
